@@ -1,0 +1,18 @@
+# Virtual environment
+.venv/
+
+# Python-generated files
+__pycache__/
+*.py[cod]
+
+# PyCharm project settings
+.idea/
+
+# Secrets and local environment variables
+.env
+.env.*
+
+# Test and coverage caches
+.pytest_cache/
+.coverage
+htmlcov/
