@@ -43,7 +43,7 @@ jobs:
       # should run plan-declared tests, lint, build, or typecheck commands.
 
       - id: impl-review
-        uses: dydzio/10x-Code-Reviewer@0123456789abcdef0123456789abcdef01234567
+        uses: dydzio0614/10x-Code-Reviewer@0123456789abcdef0123456789abcdef01234567
         with:
           api-key: ${{ secrets.OPENAI_API_KEY }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
