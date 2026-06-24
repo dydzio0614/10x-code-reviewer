@@ -13,6 +13,9 @@ setup, permissions, and fork/secret policy.
 It assumes that new logical code changes live in context/changes/<change-id> folder 
 and there is plan.md available in the same folder.
 
+10x-impl-review-ci skill is made by https://przeprogramowani.pl/ (Marcin Czarkowski & Przemek Smyrdek)
+and is allowed for public use.
+
 ## Usage
 
 ```yaml
