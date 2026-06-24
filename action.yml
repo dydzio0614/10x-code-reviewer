@@ -1,0 +1,106 @@
+name: Dydzio's 10x-workflow AI Code Reviewer
+description: Run the bundled 10x implementation-review Codex skill.
+
+branding:
+  icon: terminal
+  color: purple
+
+inputs:
+  api-key:
+    description: OpenAI API key used by Codex.
+    required: true
+  github-token:
+    description: GitHub token exposed to the skill as GH_TOKEN and GITHUB_TOKEN.
+    required: true
+  pr-number:
+    description: Pull request number. Defaults to github.event.pull_request.number.
+    required: false
+    default: ${{ github.event.pull_request.number }}
+  base-ref:
+    description: Pull request base ref. Defaults to github.base_ref.
+    required: false
+    default: ${{ github.base_ref }}
+  head-ref:
+    description: Pull request head ref. Defaults to github.head_ref.
+    required: false
+    default: ${{ github.head_ref }}
+  run-url:
+    description: GitHub Actions run URL included in the skill context.
+    required: false
+    default: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+  prompt-extra:
+    description: Extra caller instructions appended to the skill invocation.
+    required: false
+    default: ""
+  python:
+    description: Python executable to use.
+    required: false
+    default: python3
+  codex-sandbox:
+    description: Sandbox mode requested from the Codex SDK.
+    required: false
+    default: workspace_write
+
+outputs:
+  output:
+    description: Raw final response returned by Codex.
+    value: ${{ steps.review.outputs.output }}
+  report-path:
+    description: Newest impl-review report file found after the skill run, if any.
+    value: ${{ steps.review.outputs.report-path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install action dependencies
+      shell: bash
+      run: |
+        set -euo pipefail
+        "${PYTHON}" -m pip install -r "${GITHUB_ACTION_PATH}/requirements.txt"
+      env:
+        PYTHON: ${{ inputs.python }}
+
+    - name: Stage bundled Codex skill
+      shell: bash
+      run: |
+        set -euo pipefail
+        mkdir -p "${HOME}/.codex/skills"
+        rm -rf "${HOME}/.codex/skills/10x-impl-review-ci"
+        cp -R "${GITHUB_ACTION_PATH}/skills/10x-impl-review-ci" "${HOME}/.codex/skills/10x-impl-review-ci"
+        test -f "${HOME}/.codex/skills/10x-impl-review-ci/SKILL.md"
+
+    - name: Run implementation review skill
+      id: review
+      shell: bash
+      run: |
+        set -euo pipefail
+
+        if [ -z "${PR_NUMBER}" ]; then
+          echo "error: pr-number is required outside pull_request events" >&2
+          exit 1
+        fi
+
+        tmp_dir="$(mktemp -d)"
+        output_file="${tmp_dir}/codex-output.md"
+
+        printf '%s' "${PROMPT_EXTRA}" | "${PYTHON}" "${GITHUB_ACTION_PATH}/main.py" | tee "${output_file}"
+
+        report_path="$(find . -type f -path '*/context/changes/*/reviews/impl-review*.md' 2>/dev/null | sort -r | head -1 || true)"
+
+        {
+          printf 'output<<EOF\n'
+          cat "${output_file}"
+          printf '\nEOF\n'
+          printf 'report-path=%s\n' "${report_path}"
+        } >> "${GITHUB_OUTPUT}"
+      env:
+        CODEX_SANDBOX: ${{ inputs.codex-sandbox }}
+        GH_TOKEN: ${{ inputs.github-token }}
+        GITHUB_BASE_REF: ${{ inputs.base-ref }}
+        GITHUB_HEAD_REF: ${{ inputs.head-ref }}
+        GITHUB_RUN_URL: ${{ inputs.run-url }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        OPENAI_API_KEY: ${{ inputs.api-key }}
+        PR_NUMBER: ${{ inputs.pr-number }}
+        PROMPT_EXTRA: ${{ inputs.prompt-extra }}
+        PYTHON: ${{ inputs.python }}
